@@ -108,20 +108,6 @@ Disponível enquanto a aplicação Spark estiver ativa.
 - Camada Trusted: formato Parquet.
 - Camada Refined: formato Parquet.
 
-## Cronograma inicial
-
-| Data | Conteúdo | Status |
-|---|---|---|
-| 25/11/2026 | AWS, Spark e FinOps | Concluído |
-| 26/11/2026 | Docker e PySpark | Prática concluída |
-| 27/11/2026 | Docker Compose e Spark Standalone | Em andamento |
-| 30/11/2026 | Kubernetes | Planejado |
-| 01/12/2026 | Kafka e Streaming | Planejado |
-| 02/12/2026 | Terraform e CI/CD | Planejado |
-
-O cronograma poderá ser ajustado conforme a evolução
-do aprendizado.
-
 ## Versionamento
 
 Git instalado.
