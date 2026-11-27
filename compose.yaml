@@ -1,0 +1,42 @@
+name: open-finance-compose-lab
+
+x-pipeline-defaults: &pipeline-defaults
+  image: open-finance-lab:alpine-v3
+  build:
+    context: ./docker/alpine-lab
+    dockerfile: Dockerfile
+  pull_policy: never
+  cpus: 0.25
+  mem_limit: 128m
+
+services:
+  pipeline-a:
+    <<: *pipeline-defaults
+    command:
+      - /bin/sh
+      - -c
+      - |
+        echo "Initializing service A..."
+        sleep 5
+        touch /tmp/ready
+        echo "Service A is ready."
+        exec sleep 3600
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/ready"]
+      interval: 2s
+      timeout: 1s
+      retries: 10
+      start_period: 10s
+
+  pipeline-b:
+    <<: *pipeline-defaults
+    depends_on:
+      pipeline-a:
+        condition: service_healthy
+    command:
+      - /bin/sh
+      - -c
+      - |
+        echo "Service A is healthy."
+        echo "Starting service B..."
+        exec sleep 3600

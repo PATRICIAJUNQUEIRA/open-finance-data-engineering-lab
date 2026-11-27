@@ -1,49 +1,55 @@
 # Open Finance Data Engineering Lab
 
-## Objetivo
+## Visão geral
 
-Laboratório prático de engenharia de dados com foco em Open Finance,
-processamento distribuído, streaming, infraestrutura e automação.
+Projeto de engenharia de dados voltado ao processamento
+de dados financeiros fictícios no contexto de Open Finance.
+
+A solução utiliza Python, PySpark, Docker e Docker Compose
+para implementar pipelines de dados, validações de qualidade,
+processamento analítico e ambientes reproduzíveis.
+
+## Arquitetura
+
+```text
+CSV Input
+    |
+    v
+PySpark ETL
+    |
+    v
+Data Quality Validation
+    |
+    v
+Trusted Layer (Parquet)
+    |
+    v
+Aggregation
+    |
+    v
+Refined Layer (Parquet)
+```
 
 ## Tecnologias
 
-| Tecnologia | Versão | Status |
-|---|---|---|
-| WSL 2 | Ubuntu 22.04.5 LTS | Validado |
-| Python | 3.11.18 | Validado |
-| Java | 17.0.18 | Validado |
-| PySpark | 3.5.3 | Validado |
-| Conda | 26.1.1 | Validado |
-| Docker | 28.4.0 | Validado |
-| Docker Compose | 2.39.2 | Instalado |
-| Git | 2.34.1 | Instalado |
-| Terraform | 1.13.2 | Instalado |
-| Spark Standalone | - | Planejado |
-| Kubernetes | - | Planejado |
-| Kafka | - | Planejado |
-| Spark Structured Streaming | - | Planejado |
-| MinIO | - | Planejado |
-| GitHub Actions | - | Planejado |
-
-## Restrições
-
-- Ambiente exclusivamente local.
-- Nenhum recurso provisionado na AWS.
-- Dados integralmente fictícios.
-- Baixo consumo de CPU e memória.
-- Preservação dos ambientes existentes.
-- Encerramento dos serviços após cada prática.
+| Tecnologia | Versão |
+|---|---|
+| WSL 2 | Ubuntu 22.04.5 LTS |
+| Python | 3.11.18 |
+| Java | 17.0.18 |
+| PySpark | 3.5.3 |
+| Conda | 26.1.1 |
+| Docker | 28.4.0 |
+| Docker Compose | 2.39.2 |
+| Git | 2.34.1 |
 
 ## Estrutura do projeto
 
 ```text
 open-finance-data-engineering-lab/
 ├── data/
-│   ├── input/
-│   │   └── transactions.csv
-│   └── output/
-│       ├── trusted/
-│       └── refined/
+│   └── input/
+│       └── transactions.csv
 ├── docker/
 │   ├── alpine-lab/
 │   │   ├── .dockerignore
@@ -53,24 +59,43 @@ open-finance-data-engineering-lab/
 │       ├── .dockerignore
 │       ├── Dockerfile
 │       └── requirements.txt
-├── docs/
-│   └── DAY_01_2026-11-25.md
 ├── src/
 │   ├── open_finance_etl.py
 │   ├── spark_smoke_test.py
 │   └── validate_etl.py
 ├── .gitignore
+├── compose.yaml
 ├── README.md
 └── requirements.txt
 ```
 
-## Ativar o ambiente
+Os dados processados são gerados em `data/output/`
+e não são versionados.
+
+## Configuração do ambiente local
+
+Pré-requisitos:
+
+- Python 3.11
+- Java 17
+- Conda
+- Docker
+- Docker Compose
+- Git
+
+Criar e configurar o ambiente Python:
 
 ```bash
+conda create -n open-finance-lab python=3.11.18 -y
+
 conda activate open-finance-lab
+
+pip install -r requirements.txt
 ```
 
-## Executar o Smoke Test
+## Spark Smoke Test
+
+Validar o ambiente PySpark:
 
 ```bash
 spark-submit \
@@ -79,55 +104,113 @@ spark-submit \
     src/spark_smoke_test.py
 ```
 
-## Spark UI
+A Spark UI estará disponível durante a execução:
 
 http://localhost:4040
 
-Disponível enquanto a aplicação Spark estiver ativa.
+## Pipeline Open Finance
+
+| Componente | Implementação |
+|---|---|
+| Fonte de dados | data/input/transactions.csv |
+| Processamento | src/open_finance_etl.py |
+| Validação | src/validate_etl.py |
+| Camada Trusted | Parquet |
+| Camada Refined | Parquet |
+
+### Qualidade dos dados
+
+- Schema explícito.
+- Validação de tipos de dados.
+- Validação de identificadores.
+- Verificação de registros duplicados.
+- Validação de datas.
+- Validação de valores financeiros.
+- Validação de status das transações.
+- Validação dos resultados agregados.
+
+### Camadas de processamento
+
+**Trusted**
+
+Dados estruturados e submetidos às regras de
+qualidade definidas pelo pipeline.
+
+**Refined**
+
+Dados agregados por instituição financeira,
+considerando as transações aprovadas.
 
 ## Imagens Docker
 
-| Imagem | Status |
+| Imagem | Finalidade |
 |---|---|
-| open-finance-lab:alpine-v1 | Criada |
-| open-finance-lab:alpine-v2 | Criada |
-| open-finance-lab:pyspark-v1 | Criada |
-| open-finance-lab:pyspark-v2 | Criada |
-| open-finance-lab:pyspark-v3 | Criada |
+| open-finance-lab:alpine-v3 | Simulação de pipelines e serviços |
+| open-finance-lab:pyspark-v3 | Ambiente de processamento PySpark |
 
-## Recursos Docker
+Construir a imagem PySpark:
 
-- Network: open-finance-lab-network.
-- Volume: open-finance-lab-data.
+```bash
+docker build \
+    -t open-finance-lab:pyspark-v3 \
+    docker/pyspark-lab
+```
 
-## Pipeline Open Finance
+## Docker Compose
 
-- Fonte: data/input/transactions.csv.
-- Processamento: src/open_finance_etl.py.
-- Validação: src/validate_etl.py.
-- Camada Trusted: formato Parquet.
-- Camada Refined: formato Parquet.
+Ambiente de múltiplos containers com reutilização de
+imagens, comunicação por rede interna, verificações
+de disponibilidade e dependências entre serviços.
 
-## Cronograma inicial
+### Construir a imagem
 
-| Data | Conteúdo | Status |
-|---|---|---|
-| 25/11/2026 | AWS, Spark e FinOps | Concluído |
-| 26/11/2026 | Docker e PySpark | Prática concluída |
-| 27/11/2026 | Docker Compose e Spark Standalone | Em andamento |
-| 30/11/2026 | Kubernetes | Planejado |
-| 01/12/2026 | Kafka e Streaming | Planejado |
-| 02/12/2026 | Terraform e CI/CD | Planejado |
+```bash
+docker compose build pipeline-a
+```
 
-O cronograma poderá ser ajustado conforme a evolução
-do aprendizado.
+### Iniciar os serviços
 
-## Versionamento
+```bash
+docker compose up -d
+```
 
-Git instalado.
-Repositório local ainda não inicializado.
+### Monitorar os serviços
 
-## Histórico
+```bash
+docker compose ps -a
 
-Consulte a pasta docs para acompanhar os registros
-de cada dia de treinamento.
+docker compose logs
+```
+
+### Encerrar os serviços
+
+```bash
+docker compose down
+```
+
+### Configuração de recursos
+
+| Serviço | CPU | Limite de memória |
+|---|---:|---:|
+| pipeline-a | 0.25 | 128 MiB |
+| pipeline-b | 0.25 | 128 MiB |
+
+### Funcionalidades
+
+- Reutilização de imagens Docker.
+- Comunicação por DNS interno.
+- Healthcheck.
+- Dependências condicionais entre serviços.
+- Limitação de CPU e memória.
+- Reutilização de configurações YAML.
+- Isolamento de ambientes.
+
+## Segurança e custos
+
+- Dados integralmente fictícios.
+- Execução em ambiente local.
+- Nenhuma infraestrutura AWS provisionada.
+- Limitação de recursos computacionais.
+- Isolamento dos serviços por projeto.
+- Credenciais não versionadas.
+
