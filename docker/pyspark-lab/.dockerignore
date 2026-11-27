@@ -1,0 +1,9 @@
+.git
+.env
+*.log
+*.tmp
+__pycache__/
+*.pyc
+.venv/
+data/
+output/
