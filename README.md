@@ -213,4 +213,3 @@ docker compose down
 - Limitação de recursos computacionais.
 - Isolamento dos serviços por projeto.
 - Credenciais não versionadas.
-
