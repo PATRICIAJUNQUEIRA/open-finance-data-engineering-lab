@@ -1,47 +1,54 @@
+
 # Open Finance Data Engineering Lab
 
 ## Visão geral
 
-Projeto de engenharia de dados voltado ao processamento
-de dados financeiros fictícios no contexto de Open Finance.
+Pipeline de engenharia de dados para processamento de dados
+financeiros fictícios utilizando PySpark, Docker e Spark Standalone.
 
-A solução utiliza Python, PySpark, Docker e Docker Compose
-para implementar pipelines de dados, validações de qualidade,
-processamento analítico e ambientes reproduzíveis.
+## Stack tecnológica
 
-## Arquitetura
+- Python 3.11
+- PySpark 3.5.3
+- Java 17
+- Docker
+- Docker Compose
+- Spark Standalone
+- Parquet
+- Git
+
+## Arquitetura de dados
 
 ```text
-CSV Input
+CSV (Raw)
     |
     v
 PySpark ETL
     |
     v
-Data Quality Validation
+Data Quality
     |
     v
-Trusted Layer (Parquet)
+Trusted (Parquet)
     |
     v
 Aggregation
     |
     v
-Refined Layer (Parquet)
+Refined (Parquet)
 ```
 
-## Tecnologias
+## Arquitetura Spark
 
-| Tecnologia | Versão |
-|---|---|
-| WSL 2 | Ubuntu 22.04.5 LTS |
-| Python | 3.11.18 |
-| Java | 17.0.18 |
-| PySpark | 3.5.3 |
-| Conda | 26.1.1 |
-| Docker | 28.4.0 |
-| Docker Compose | 2.39.2 |
-| Git | 2.34.1 |
+```text
+Spark Cluster
+├── Master
+├── Worker 1
+│   └── Executor
+├── Worker 2
+│   └── Executor
+└── Driver
+```
 
 ## Estrutura do projeto
 
@@ -52,164 +59,127 @@ open-finance-data-engineering-lab/
 │       └── transactions.csv
 ├── docker/
 │   ├── alpine-lab/
-│   │   ├── .dockerignore
-│   │   ├── Dockerfile
-│   │   └── pipeline.sh
 │   └── pyspark-lab/
-│       ├── .dockerignore
-│       ├── Dockerfile
-│       └── requirements.txt
 ├── src/
 │   ├── open_finance_etl.py
+│   ├── validate_etl.py
 │   ├── spark_smoke_test.py
-│   └── validate_etl.py
-├── .gitignore
+│   └── spark_monitoring_lab.py
 ├── compose.yaml
-├── README.md
-└── requirements.txt
+├── compose.spark.yaml
+├── requirements.txt
+├── .gitignore
+└── README.md
 ```
 
-Os dados processados são gerados em `data/output/`
-e não são versionados.
-
-## Configuração do ambiente local
-
-Pré-requisitos:
-
-- Python 3.11
-- Java 17
-- Conda
-- Docker
-- Docker Compose
-- Git
-
-Criar e configurar o ambiente Python:
+## Docker Images
 
 ```bash
-conda create -n open-finance-lab python=3.11.18 -y
+docker compose build pipeline-a
 
-conda activate open-finance-lab
-
-pip install -r requirements.txt
-```
-
-## Spark Smoke Test
-
-Validar o ambiente PySpark:
-
-```bash
-spark-submit \
-    --master local[2] \
-    --driver-memory 1g \
-    src/spark_smoke_test.py
-```
-
-A Spark UI estará disponível durante a execução:
-
-http://localhost:4040
-
-## Pipeline Open Finance
-
-| Componente | Implementação |
-|---|---|
-| Fonte de dados | data/input/transactions.csv |
-| Processamento | src/open_finance_etl.py |
-| Validação | src/validate_etl.py |
-| Camada Trusted | Parquet |
-| Camada Refined | Parquet |
-
-### Qualidade dos dados
-
-- Schema explícito.
-- Validação de tipos de dados.
-- Validação de identificadores.
-- Verificação de registros duplicados.
-- Validação de datas.
-- Validação de valores financeiros.
-- Validação de status das transações.
-- Validação dos resultados agregados.
-
-### Camadas de processamento
-
-**Trusted**
-
-Dados estruturados e submetidos às regras de
-qualidade definidas pelo pipeline.
-
-**Refined**
-
-Dados agregados por instituição financeira,
-considerando as transações aprovadas.
-
-## Imagens Docker
-
-| Imagem | Finalidade |
-|---|---|
-| open-finance-lab:alpine-v3 | Simulação de pipelines e serviços |
-| open-finance-lab:pyspark-v3 | Ambiente de processamento PySpark |
-
-Construir a imagem PySpark:
-
-```bash
 docker build \
-    -t open-finance-lab:pyspark-v3 \
-    docker/pyspark-lab
+  -t open-finance-lab:pyspark-v3 \
+  docker/pyspark-lab
 ```
 
 ## Docker Compose
 
-Ambiente de múltiplos containers com reutilização de
-imagens, comunicação por rede interna, verificações
-de disponibilidade e dependências entre serviços.
-
-### Construir a imagem
-
-```bash
-docker compose build pipeline-a
-```
-
-### Iniciar os serviços
-
 ```bash
 docker compose up -d
-```
 
-### Monitorar os serviços
+docker compose ps
 
-```bash
-docker compose ps -a
-
-docker compose logs
-```
-
-### Encerrar os serviços
-
-```bash
 docker compose down
 ```
 
-### Configuração de recursos
+## Spark Standalone
+
+### Recursos
 
 | Serviço | CPU | Limite de memória |
 |---|---:|---:|
-| pipeline-a | 0.25 | 128 MiB |
-| pipeline-b | 0.25 | 128 MiB |
+| Master | 0.5 | 1 GiB |
+| Worker 1 | 1 | 2 GiB |
+| Worker 2 | 1 | 2 GiB |
+| Driver | 1 | 2 GiB |
+| Total | 3.5 | 7 GiB |
 
-### Funcionalidades
+Cada Worker disponibiliza um core e 1 GiB para Executors.
 
-- Reutilização de imagens Docker.
-- Comunicação por DNS interno.
-- Healthcheck.
-- Dependências condicionais entre serviços.
-- Limitação de CPU e memória.
-- Reutilização de configurações YAML.
-- Isolamento de ambientes.
+### Inicialização
 
-## Segurança e custos
+```bash
+mkdir -p data/output
+
+docker compose -f compose.spark.yaml up -d
+```
+
+### Execução do ETL
+
+```bash
+docker compose -f compose.spark.yaml exec spark-driver \
+  spark-submit \
+  --master spark://spark-master:7077 \
+  --deploy-mode client \
+  --driver-memory 1g \
+  --executor-memory 1g \
+  --executor-cores 1 \
+  --total-executor-cores 2 \
+  --conf spark.driver.host=spark-driver \
+  --conf spark.driver.bindAddress=0.0.0.0 \
+  /app/src/open_finance_etl.py
+```
+
+### Validação e monitoramento
+
+Utilizar o mesmo comando spark-submit, substituindo
+o script de execução por:
+
+- `validate_etl.py`: validação dos dados.
+- `spark_monitoring_lab.py`: monitoramento distribuído.
+
+### Interfaces
+
+| Interface | URL |
+|---|---|
+| Spark Master | http://localhost:8080 |
+| Spark Worker 1 | http://localhost:8081 |
+| Spark Worker 2 | http://localhost:8082 |
+| Spark Application | http://localhost:4040 |
+
+A Spark Application UI permanece disponível durante
+a execução da aplicação.
+
+### Monitoramento dos containers
+
+```bash
+docker compose -f compose.spark.yaml ps -a
+
+docker compose -f compose.spark.yaml logs
+```
+
+### Encerramento
+
+```bash
+docker compose -f compose.spark.yaml down
+```
+
+## Armazenamento
+
+| Camada | Diretório | Formato |
+|---|---|---|
+| Raw | data/input/ | CSV |
+| Trusted | data/output/trusted/ | Parquet |
+| Refined | data/output/refined/ | Parquet |
+
+O ETL utiliza modo overwrite nas camadas Trusted e Refined.
+
+## Segurança
 
 - Dados integralmente fictícios.
-- Execução em ambiente local.
-- Nenhuma infraestrutura AWS provisionada.
-- Limitação de recursos computacionais.
-- Isolamento dos serviços por projeto.
-- Credenciais não versionadas.
+- Infraestrutura exclusivamente local.
+- Containers PySpark com usuário não root.
+- Dados de entrada protegidos contra escrita.
+- Interfaces web restritas ao localhost.
+- Limitação de CPU e memória.
+- Dados processados e credenciais não versionados.
