@@ -53,7 +53,7 @@ def main():
             F.sum("total_transactions").alias("transactions"),
         ).first()
 
-        assert trusted_count == 999, "Invalid trusted count"
+        assert trusted_count == 10, "Invalid trusted count"
         assert refined_count == 3, "Invalid refined count"
         assert approved_count == 8, "Invalid approved count"
         assert rejected_count == 2, "Invalid rejected count"
