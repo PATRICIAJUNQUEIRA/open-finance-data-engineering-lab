@@ -15,7 +15,6 @@ def main():
     spark = (
         SparkSession.builder
         .appName("OpenFinanceETL")
-        .master("local[2]")
         .config("spark.sql.shuffle.partitions", "4")
         .getOrCreate()
     )

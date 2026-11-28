@@ -1,0 +1,122 @@
+
+name: Open Finance CI
+
+on:
+  pull_request:
+    branches:
+      - develop
+      - main
+
+  push:
+    branches:
+      - develop
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  spark-integration:
+    name: Spark Integration Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Validate Python syntax
+        run: |
+          python3 -m compileall -q src/
+
+      - name: Validate Docker Compose
+        run: |
+          docker compose -f compose.yaml config --quiet
+          docker compose -f compose.spark.yaml config --quiet
+
+      - name: Build PySpark image
+        run: |
+          docker build \
+            -t open-finance-lab:pyspark-v3 \
+            docker/pyspark-lab
+
+      - name: Prepare output directory
+        run: |
+          mkdir -p data/output
+          sudo chown -R 1000:1000 data/output
+
+      - name: Start Spark cluster
+        run: |
+          docker compose -f compose.spark.yaml up -d --wait
+
+      - name: Validate Spark cluster
+        run: |
+          python3 - <<'PY'
+          import json
+          import time
+          import urllib.request
+
+          for attempt in range(30):
+              try:
+                  with urllib.request.urlopen(
+                      "http://localhost:8080/json/",
+                      timeout=5,
+                  ) as response:
+                      data = json.load(response)
+
+                  if (
+                      data["status"] == "ALIVE"
+                      and data["aliveworkers"] == 2
+                  ):
+                      print("Spark cluster validated.")
+                      print("Alive workers: 2")
+                      break
+
+              except (OSError, ValueError) as error:
+                  print(f"Waiting for cluster: {error}")
+
+              time.sleep(2)
+          else:
+              raise RuntimeError("Spark cluster is not ready.")
+          PY
+
+      - name: Execute distributed ETL
+        run: |
+          docker compose -f compose.spark.yaml exec -T spark-driver \
+            spark-submit \
+            --master spark://spark-master:7077 \
+            --deploy-mode client \
+            --driver-memory 1g \
+            --executor-memory 1g \
+            --executor-cores 1 \
+            --total-executor-cores 2 \
+            --conf spark.driver.host=spark-driver \
+            --conf spark.driver.bindAddress=0.0.0.0 \
+            /app/src/open_finance_etl.py
+
+      - name: Execute data quality tests
+        run: |
+          docker compose -f compose.spark.yaml exec -T spark-driver \
+            spark-submit \
+            --master spark://spark-master:7077 \
+            --deploy-mode client \
+            --driver-memory 1g \
+            --executor-memory 1g \
+            --executor-cores 1 \
+            --total-executor-cores 2 \
+            --conf spark.driver.host=spark-driver \
+            --conf spark.driver.bindAddress=0.0.0.0 \
+            /app/src/validate_etl.py
+
+      - name: Collect logs on failure
+        if: failure()
+        run: |
+          docker compose -f compose.spark.yaml ps -a
+          docker compose -f compose.spark.yaml logs --no-color
+
+      - name: Stop Spark cluster
+        if: always()
+        run: |
+          docker compose -f compose.spark.yaml down
