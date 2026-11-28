@@ -1,0 +1,118 @@
+
+name: open-finance-spark
+
+x-spark-common: &spark-common
+  image: open-finance-lab:pyspark-v3
+  pull_policy: never
+  environment:
+    SPARK_HOME: /usr/local/lib/python3.11/site-packages/pyspark
+    SPARK_NO_DAEMONIZE: "true"
+    SPARK_DAEMON_MEMORY: 512m
+    SPARK_WORKER_DIR: /home/spark/work
+  networks:
+    - spark-network
+
+x-spark-data-volumes: &spark-data-volumes
+  - ./data/input:/data/input:ro
+  - ./data/output:/data/output:rw
+
+services:
+  spark-master:
+    <<: *spark-common
+    hostname: spark-master
+    cpus: 0.5
+    mem_limit: 1g
+    command:
+      - /usr/local/lib/python3.11/site-packages/pyspark/bin/spark-class
+      - org.apache.spark.deploy.master.Master
+      - --host
+      - spark-master
+      - --port
+      - "7077"
+      - --webui-port
+      - "8080"
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import json, urllib.request; data = json.load(urllib.request.urlopen('http://localhost:8080/json/', timeout=2)); assert data['status'] == 'ALIVE'"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 15s
+
+  spark-worker-1:
+    <<: *spark-common
+    hostname: spark-worker-1
+    cpus: 1.0
+    mem_limit: 2g
+    volumes: *spark-data-volumes
+    command:
+      - /usr/local/lib/python3.11/site-packages/pyspark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - --host
+      - spark-worker-1
+      - --cores
+      - "1"
+      - --memory
+      - 1g
+      - --webui-port
+      - "8081"
+      - spark://spark-master:7077
+    depends_on:
+      spark-master:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8081:8081"
+
+  spark-worker-2:
+    <<: *spark-common
+    hostname: spark-worker-2
+    cpus: 1.0
+    mem_limit: 2g
+    volumes: *spark-data-volumes
+    command:
+      - /usr/local/lib/python3.11/site-packages/pyspark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - --host
+      - spark-worker-2
+      - --cores
+      - "1"
+      - --memory
+      - 1g
+      - --webui-port
+      - "8081"
+      - spark://spark-master:7077
+    depends_on:
+      spark-master:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8082:8081"
+
+  spark-driver:
+    <<: *spark-common
+    hostname: spark-driver
+    cpus: 1.0
+    mem_limit: 2g
+    working_dir: /app
+    volumes:
+      - ./src:/app/src:ro
+      - ./data/input:/data/input:ro
+      - ./data/output:/data/output:rw
+    command: ["sleep", "infinity"]
+    depends_on:
+      spark-master:
+        condition: service_healthy
+      spark-worker-1:
+        condition: service_started
+      spark-worker-2:
+        condition: service_started
+    ports:
+      - "127.0.0.1:4040:4040"
+
+networks:
+  spark-network:
+    driver: bridge
